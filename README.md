@@ -24,13 +24,13 @@ To better understand the package's internal mechanics and how it bridges the gap
 
 The architecture relies on Emacs' asynchronous process API to prevent UI blocking. It pipes the buffer content to `kubeconform` and parses the JSON response natively.
 
-![Architecture Diagram](assets/img/architecture.svg)
+![Architecture Diagram](assets/img/architecture.png)
 
 ### Position Mapping Algorithm
 
 Since `kubeconform` returns structural JSON Paths rather than exact line numbers, the package uses a set of text-based heuristics to map these paths back to the correct buffer positions.
 
-![Algorithm Block Diagram](assets/img/algorithm-blocks.svg)
+![Algorithm Block Diagram](assets/img/algorithm-blocks.png)
 
 ## Prerequisites
 
