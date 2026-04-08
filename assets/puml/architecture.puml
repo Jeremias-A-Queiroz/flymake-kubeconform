@@ -1,0 +1,54 @@
+@startuml
+!theme plain
+skinparam backgroundColor white
+skinparam componentStyle rectangle
+
+title flymake-kubeconform Architecture
+
+actor User
+
+box "Emacs (flymake-kubeconform.el)" #F9F9F9
+    participant "flymake-kubeconform-setup" as Setup
+    participant "flymake-kubeconform-backend" as Backend
+    participant "flymake-kubeconform--find-position" as FindPos
+    participant "json-parse-buffer" as JsonParse
+end box
+
+box "External CLI" #E8F4F8
+    participant "kubeconform" as CLI
+end box
+
+User -> Setup : M-x flymake-kubeconform-setup
+Setup -> Setup : Add backend to flymake-diagnostic-functions
+Setup -> Setup : Enable flymake-mode
+Setup -> Backend : Trigger Flymake check
+
+note over Backend
+  Kills existing process if running.
+  Creates new async process.
+end note
+
+Backend -> CLI : Send buffer content via stdin\n(kubeconform -output json -strict -)
+CLI --> Backend : Return JSON output (async)
+
+note over Backend
+  Process Sentinel triggered on exit.
+end note
+
+Backend -> JsonParse : Parse JSON output
+JsonParse --> Backend : Return Elisp alist
+
+loop For each resource in JSON
+    loop For each validationError
+        Backend -> FindPos : Pass JSON Path & Error Msg
+        note over FindPos
+          Heuristic 1: Regex on Msg (additional properties)
+          Heuristic 2: Regex on Path (last key)
+        end note
+        FindPos --> Backend : Return (START . END) buffer position
+        Backend -> Backend : Create flymake-make-diagnostic
+    end
+end
+
+Backend -> User : Report diagnostics to Flymake UI
+@enduml

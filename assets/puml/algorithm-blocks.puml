@@ -1,0 +1,72 @@
+@startuml
+!theme plain
+skinparam ActivityBackgroundColor white
+skinparam ActivityBorderColor black
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor black
+
+title Algorithm Block Diagram: flymake-kubeconform
+
+start
+
+:Flymake calls Backend;
+
+if (Is process already running?) then (yes)
+  :Kill existing process;
+else (no)
+endif
+
+:Create async process;
+:Pipe buffer content to **kubeconform** (stdin);
+
+note right: Asynchronous execution
+
+:Process exits (Sentinel triggered);
+
+if (Parse JSON buffer) then (success)
+  :Extract **resources** array;
+  
+  while (Has next resource?) is (yes)
+    if (Status == "statusError" OR "statusInvalid"?) then (yes)
+      
+      if (Contains **validationErrors**?) then (yes)
+        while (Has next validationError?) is (yes)
+          :Extract **path** and **msg**;
+          
+          partition "Position Finder Heuristics" {
+            if (Msg matches "additional properties 'X'") then (yes)
+              :Search Key = X;
+            else (no)
+              :Search Key = Last element of JSON Path;
+            endif
+            
+            :Regex Search in Buffer:\n""^\s*(?:-\s+)?<Search Key>:"" ;
+            
+            if (Key found?) then (yes)
+              :Position = Found Line;
+            else (no)
+              :Position = Line 1 (Fallback);
+            endif
+          }
+          
+          :Push Diagnostic to List;
+        endwhile (no)
+        
+      else (no)
+        :Push Diagnostic at Line 1\n(General parsing error);
+      endif
+      
+    else (no)
+      :Skip (Valid resource);
+    endif
+  endwhile (no)
+  
+  :Report Diagnostics to Flymake UI;
+
+else (failure)
+  :Report Panic (JSON Parse Error);
+endif
+
+stop
+
+@enduml
